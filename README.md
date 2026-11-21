@@ -1,5 +1,8 @@
 <h1><img src="https://raw.githubusercontent.com/JeffSteinbok/agenteye/main/src/static/icon-192.png" height="32" style="vertical-align: middle;"> Agent Eye</h1>
 
+> [!WARNING]
+> **Agent Eye is no longer maintained.** The code and releases stay available as-is, but there will be no further updates, and issues and pull requests won't be acted on.
+
 ![Agent Eye](https://raw.githubusercontent.com/JeffSteinbok/agenteye/main/githubSocial.png?v=2)
 
 [![GitHub](https://img.shields.io/badge/GitHub-agenteye-blue?logo=github)](https://github.com/JeffSteinbok/agenteye)
