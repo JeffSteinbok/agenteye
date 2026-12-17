@@ -26,7 +26,9 @@ on:
           - 'rc2'
         default: ''
 
-# Runs full CI checks before bumping version to ensure a clean build.
+# Runs full CI checks, then opens a version-bump PR (no tokens beyond GITHUB_TOKEN).
+# Merging the PR triggers tag-release.yml, which tags and drafts the release.
+# Requires: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
 
 jobs:
   lint:
@@ -41,18 +43,15 @@ jobs:
   bump-version:
     runs-on: ubuntu-latest
     needs: [lint, test, frontend]
-    outputs:
-      new_version: ${{ steps.calc_version.outputs.new_version }}
-      is_prerelease: ${{ steps.calc_version.outputs.is_prerelease }}
     permissions:
       contents: write
+      pull-requests: write
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          token: ${{ secrets.PAT_TOKEN }}
 
       - name: Set up Python
         uses: actions/setup-python@v6
@@ -109,44 +108,18 @@ jobs:
           pip install -r requirements.txt
           python -m scripts.export_openapi
 
-      - name: Configure Git
+      - name: Open version bump PR
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NEW_VERSION: ${{ steps.calc_version.outputs.new_version }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
-
-      - name: Commit version bump
-        run: |
+          BRANCH="release/v${NEW_VERSION}"
+          git checkout -b "$BRANCH"
           git add src/__version__.py docs/openapi.json
-          git commit -m "Bump version to ${{ steps.calc_version.outputs.new_version }}"
-          git push
-
-      - name: Create Git tag
-        run: |
-          git tag -a "v${{ steps.calc_version.outputs.new_version }}" -m "Release v${{ steps.calc_version.outputs.new_version }}"
-          git push origin "v${{ steps.calc_version.outputs.new_version }}"
-
-  create-release:
-    needs: [bump-version]
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Create GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: v${{ needs.bump-version.outputs.new_version }}
-          name: Release v${{ needs.bump-version.outputs.new_version }}
-          body: |
-            ## Release v${{ needs.bump-version.outputs.new_version }}
-
-            ### Installation
-
-            ```bash
-            pip install agenteye-app${{ needs.bump-version.outputs.is_prerelease == 'true' && ' --pre' || '' }}
-            ```
-          draft: true
-          prerelease: ${{ needs.bump-version.outputs.is_prerelease == 'true' }}
-          generate_release_notes: true
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          git commit -m "Bump version to ${NEW_VERSION}"
+          git push origin "$BRANCH"
+          gh pr create --base main --head "$BRANCH" \
+            --title "Bump version to ${NEW_VERSION}" \
+            --body "Release PR. Merging this tags v${NEW_VERSION} and creates a draft GitHub release (see tag-release.yml)."
